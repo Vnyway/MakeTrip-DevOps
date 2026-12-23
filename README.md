@@ -1,164 +1,274 @@
-# MakeTrip
+# MakeTrip — Full-Stack Application & AWS Deployment
 
-**An information system for recommending tours based on user preferences.**
+A travel planning platform with personalized recommendations, containerized using Docker and deployed on AWS.
 
-MakeTrip is a full-stack web application that simplifies travel planning. Users can browse a catalog of hotels, restaurants, flights and activities, get personalized recommendations, book services, and combine selected offers into their own custom tours.
+## Project Overview
 
-## Features
+MakeTrip is a full-stack web application that simplifies travel planning. Users can browse a catalog of hotels, restaurants, flights and activities, receive personalized recommendations, book services, and combine selected offers into custom tours.
 
-**Guest**
-- Register and log in
+This repository also contains the infrastructure and deployment configuration used to run MakeTrip on AWS.
 
-**Registered user**
-- Browse the service catalog (hotels, restaurants, flights, activities)
-- Search and filter by keywords, country/city, price range, tags and service type
-- View service details with photo gallery and reviews
-- Save services to favorites
-- Book services (dates, time, number of people, type-specific options)
-- Leave and delete reviews (1–5 rating + comment)
-- Get personalized recommendations
-- Build, edit and delete custom tours, and book all of their services at once
-- View profile and bookings
+## Application Features
 
-**Administrator**
-- Create, edit and delete services
-- Manage media (photo upload via Cloudinary)
-- Assign tags to services
-- Moderate reviews and manage bookings
-- View an admin dashboard with aggregated system metrics
+### Guest
+- User registration and authentication.
+
+### Registered User
+- Browse hotels, restaurants, flights and activities.
+- Search and filter by keywords, location, price, tags and service type.
+- View service details, photo galleries and reviews.
+- Save services to favorites.
+- Book services.
+- Receive personalized recommendations.
+- Create, edit and manage custom tours.
+- View personal profile and booking history.
+
+### Administrator
+- Create, edit and delete services.
+- Manage media uploads through Cloudinary.
+- Assign tags to services.
+- Moderate reviews and manage bookings.
+- Access an administrative dashboard.
 
 ## Recommendation Engine
 
-Recommendations are produced by a **hybrid model** that combines three components:
+MakeTrip uses a hybrid recommendation model combining three components:
 
 | Component | Weight | Description |
-|-----------|--------|-------------|
-| Collaborative filtering (CF) | α = 0.50 | Score based on how similar users (cosine similarity, top-50 neighbors) interacted with a service |
-| Content-based filtering (CB) | β = 0.35 | Match between a service's tags and the user's implicit tag-preference profile |
-| Popularity | γ = 0.15 | Combination of average rating and weighted engagement (views, clicks, favorites, bookings) |
+|---|---:|---|
+| Collaborative Filtering | 0.50 | Recommendations based on interactions of similar users |
+| Content-Based Filtering | 0.35 | Matching services against user preference profiles |
+| Popularity | 0.15 | Rating and weighted user engagement |
 
-Details:
-- **Implicit profile.** No manual preference setup is required: the profile is built from user behavior (views, clicks, favorites, bookings, reviews).
-- **Interaction weights.** Booking is the strongest signal, a view the weakest, and removing a favorite contributes negatively.
-- **Penalty.** Services the user has already interacted with heavily receive a capped penalty, so new offers surface.
-- **Cold start.** The CB and popularity components keep recommendations meaningful for new users and new services.
-- **Candidates.** Each request scores a random sample of active services (120 by default).
-- **Similarity updates.** User similarity is recalculated asynchronously after favorites, reviews, bookings and other interactions, so API responses are not blocked.
+Additional features:
+- Implicit user preference profiles.
+- Interaction-based recommendation scoring.
+- Penalties for heavily interacted services.
+- Cold-start support.
+- Asynchronous user similarity calculations.
 
-## Tech Stack
+## Technology Stack
 
-**Frontend**
-- React 19, built with Vite
-- React Router, TanStack React Query, Axios
-- Tailwind CSS, Framer Motion, Lucide React, react-hot-toast
+### Frontend
+- React 19
+- Vite
+- React Router
+- TanStack React Query
+- Axios
+- Tailwind CSS
+- Framer Motion
 
-**Backend**
-- Node.js + Express (REST API, JSON)
-- Zod (input validation)
-- JSON Web Tokens (authentication) and bcrypt (password hashing)
-- `pg` connection pool with parameterized SQL queries
+### Backend
+- Node.js
+- Express.js
+- PostgreSQL (`pg`)
+- Zod
+- JWT authentication
+- bcrypt
 
-**Data & Infrastructure**
-- PostgreSQL (relational data, `tsvector` full-text search, JSONB fields)
-- Cloudinary (media files, uploaded directly with a short-lived server signature)
+### Database & Media
+- PostgreSQL
+- Amazon RDS
+- Cloudinary
 
-## Architecture
+### DevOps & Infrastructure
+- AWS EC2 — application hosting
+- Amazon RDS — managed PostgreSQL database
+- Docker — application containerization
+- Docker Compose — multi-container orchestration
+- Nginx — static frontend hosting and API reverse proxy
+- GitHub — source code management
 
-MakeTrip uses a three-tier client–server architecture:
+## Infrastructure Architecture
 
+The application is deployed on an AWS EC2 instance using Docker Compose.
+
+```text
+                    Internet
+                       |
+                       |
+                 AWS EC2 Instance
+                       |
+                    Port 80
+                       |
+                       v
+               +---------------+
+               |     Nginx     |
+               |   Frontend    |
+               +---------------+
+                       |
+                /api   |
+                       v
+               +---------------+
+               |   Node.js     |
+               |   Express     |
+               |    Backend    |
+               +---------------+
+                       |
+                 PostgreSQL
+                       |
+                       v
+               +---------------+
+               |   Amazon RDS  |
+               |   PostgreSQL  |
+               +---------------+
+
+               Cloudinary
+               (Media Storage)
 ```
-React SPA  ──HTTP/JSON──▶  Express API  ──pg.Pool──▶  PostgreSQL
-    │                          │
-    └── signed upload details ───▶  Cloudinary (media)
+
+### Deployment Design
+
+- The frontend is built using a multi-stage Dockerfile.
+- The production frontend is served by Nginx.
+- Nginx forwards `/api` requests to the backend container.
+- The backend runs as a separate Node.js container.
+- Docker Compose manages both application services.
+- The PostgreSQL database runs on Amazon RDS, separately from the application containers.
+- The RDS instance is not publicly accessible and accepts connections from the EC2 security group.
+- Cloudinary handles image storage.
+
+### Docker Services
+
+| Service | Technology | Purpose |
+|---|---|---|
+| frontend | Nginx | Static files and reverse proxy |
+| backend | Node.js | REST API and application logic |
+| database | Amazon RDS | Persistent PostgreSQL storage |
+
+The database is managed externally by Amazon RDS rather than running as a Docker container.
+
+## Repository Structure
+
+```text
+MakeTrip-DevOps/
+│
+├── src/                    # Backend application
+├── frontend/               # React application
+│   ├── src/
+│   ├── Dockerfile
+│   └── nginx.conf
+│
+├── db/                     # Database schema and migrations
+│
+├── Dockerfile              # Backend image
+├── compose.yaml            # Application services
+├── .dockerignore
+├── .env.example
+└── README.md
 ```
 
-**Backend layers:** routing → middleware (JWT + role check) → Zod validation → services → database.
-
-**Main services:**
-- `AuthService` – registration and login
-- `CatalogService` – catalog listing, filtering, details, create/edit
-- `ToursService` – user tours and tour items
-- `RecommendationsService` – hybrid recommendation algorithm
-- `SimilarityService` – user-to-user similarity
-
-**Frontend layers:** UI components → React Query hooks → Axios client (attaches the auth token).
-
-**Media upload flow:** an admin requests a short-lived signed upload from the API → the browser uploads the image directly to Cloudinary → the API verifies the Cloudinary asset and stores its URL in PostgreSQL. The server never handles the image binary. Existing S3 image URLs remain supported when the legacy S3 environment variables are configured.
-
-## Database
-
-PostgreSQL schema with 19 tables, grouped into: authentication, geography, service catalog, tours, user activity, personalization, and tags.
-
-Enum types:
-- `user_status`: `active`, `blocked`, `deleted`
-- `service_status`: `draft`, `active`, `inactive`
-- `booking_status`: `pending`, `confirmed`, `cancelled`, `completed`
-- `interaction_type`: `view`, `click`, `favorite_add`, `favorite_remove`, `booking`, `review`
-
-Key design choices:
-- UUID primary keys
-- Base `services` table plus per-type tables (hotels, flights, restaurants, activities)
-- Type-specific booking data stored in JSONB (`booking_meta`)
-- Append-only `user_interactions` log
-- Precomputed `user_similarity` (top-50 neighbors) and `recommendations` tables
-- Money stored as `numeric` with two decimal places
-
-## Non-functional Requirements
-
-- Typical requests (search, filtering, sorting, adding to favorites) respond in **≤ 2 seconds**
-- Role-based access control (guest / user / admin)
-- Protection against SQL injection via parameterized queries
-- Data integrity via foreign keys, constraints, enums and transactions
-- User data is used only within the system and is not shared with third parties
-- Works on desktop and mobile browsers
-
-## Getting Started
+## Running with Docker
 
 ### Prerequisites
 
-- Node.js (LTS)
-- PostgreSQL
-- A Cloudinary account (the free plan can be used to start)
-
-### Installation
-
-```bash
-git clone https://github.com/Vnyway/MakeTrip.git
-cd MakeTrip
-
-# backend (repository root)
-npm install
-
-# frontend
-npm install --prefix frontend
-```
+- Docker Engine
+- Docker Compose plugin
+- PostgreSQL database accessible to the backend
+- Cloudinary account
 
 ### Configuration
 
-Create a `.env` file for the backend with values like:
+Create an environment file:
+
+```bash
+cp .env.example .env
+```
+
+Configure the required environment variables:
 
 ```env
-DATABASE_URL=postgresql://user:password@localhost:5432/maketrip
-JWT_SECRET=your_secret
+NODE_ENV=production
+PORT=4000
+
+DATABASE_URL=your_postgresql_connection_string
+DB_SSL=true
+
+JWT_SECRET=your_long_random_secret
+JWT_EXPIRES_IN=7d
+
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-Find the Cloud name, API Key, and API Secret in the Cloudinary Console under **Settings → API Keys**. Keep the API Secret only in the backend `.env` (and in your backend host's secret environment variables); never add it to frontend environment variables or commit it to Git. If you already have images in a private S3 bucket, keep the `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `S3_BUCKET` variables set until those existing image URLs are migrated.
+Never commit `.env` or other files containing credentials to Git.
 
-### Run
+### Build and Start
 
 ```bash
-# backend
-npm run dev
-
-# frontend
-npm run dev --prefix frontend
+sudo docker compose up -d --build
 ```
 
-## Roadmap
+Check running containers:
 
-- Payment module integration
-- Mobile client
-- Further improvement of the recommendation model as more user data accumulates
+```bash
+sudo docker compose ps
+```
+
+View application logs:
+
+```bash
+sudo docker compose logs -f
+```
+
+Stop the application:
+
+```bash
+sudo docker compose down
+```
+
+## AWS Deployment
+
+The application is currently deployed on AWS.
+
+### EC2
+- Ubuntu Linux
+- Docker Engine
+- Docker Compose
+- Frontend and backend containers
+
+### Amazon RDS
+- PostgreSQL 18
+- Private database instance
+- Single-AZ deployment
+- Automated backups with 7-day retention
+
+### Security
+- Database is not publicly accessible.
+- RDS security group allows connections from the EC2 security group.
+- Backend environment variables are stored outside the Git repository.
+- Only the Nginx frontend container publishes the application HTTP port.
+
+## Database
+
+The application uses PostgreSQL with:
+- UUID primary keys.
+- Foreign key constraints.
+- ENUM types.
+- JSONB fields.
+- Full-text search.
+- User interaction tracking.
+- Precomputed user similarity data.
+
+Database schema and migration files are located in the `db/` directory.
+
+## Future Improvements
+
+- GitHub Actions CI/CD pipeline.
+- Automated Docker image builds.
+- Container image publishing to GitHub Container Registry.
+- Automated deployment to AWS EC2.
+- HTTPS and custom domain configuration.
+- Infrastructure as Code (Terraform).
+
+## Project Goals
+
+This project serves as a practical learning environment for:
+- Docker and containerization.
+- Docker Compose.
+- Linux server administration.
+- AWS EC2 and Amazon RDS.
+- Nginx reverse proxy configuration.
+- PostgreSQL database migration and backup management.
+- CI/CD automation.
