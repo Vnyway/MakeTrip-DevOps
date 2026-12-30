@@ -49,6 +49,11 @@ if (!isProd) {
 }
 
 app.use('/api/health', healthRouter);
+app.get('/api/health/live', (_req, res) => {
+  res.status(200).json({
+    status: 'alive',
+  });
+});
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/services', servicesRouter);
